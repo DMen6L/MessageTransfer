@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -40,6 +42,10 @@ fun SmsScreen() {
 
     val repository = remember {
         SmsRepository(context)
+    }
+
+    var senders by remember {
+        mutableStateOf<Set<String>>(emptySet())
     }
 
     var messages by remember {
@@ -82,11 +88,16 @@ fun SmsScreen() {
         allowedSenders,
         refreshCount,
     ) {
+        senders = emptySet()
         messages = emptyList()
         error = ""
 
         if(hasPermissions) {
             try {
+                senders = withContext(Dispatchers.IO) {
+                    repository.getSenders()
+                }
+
                 messages = withContext(Dispatchers.IO) {
                     repository.getMessages(allowedSenders)
                 }
@@ -100,7 +111,12 @@ fun SmsScreen() {
         modifier = Modifier
             .fillMaxSize()
             .safeDrawingPadding()
-            .padding(16.dp)
+            .padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(
+            space = 8.dp,
+            alignment = Alignment.CenterVertically,
+        )
     ) {
         Text(
             text = "My messages",
@@ -132,9 +148,10 @@ fun SmsScreen() {
             Button(
                 onClick = {
                     if(senderInput.isNotBlank()) {
-                        allowedSenders = allowedSenders + senderInput.trim()
-
-                        senderInput = ""
+                        if(senderInput.trim() in senders) {
+                            allowedSenders = allowedSenders + senderInput.trim()
+                            senderInput = ""
+                        }
                     }
                 }
             ) {
