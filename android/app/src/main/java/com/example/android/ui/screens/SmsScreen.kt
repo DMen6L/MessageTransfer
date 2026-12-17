@@ -165,19 +165,6 @@ fun SmsScreen() {
             }
         }
 
-        allowedSenders.forEach { sender ->
-            Row {
-                Text(sender)
-                TextButton(
-                    onClick = {
-                        allowedSenders = allowedSenders - sender
-                    }
-                ) {
-                    Text("Remove")
-                }
-            }
-        }
-
         if(error.isNotEmpty()) {
             Text(error)
         }
@@ -186,10 +173,23 @@ fun SmsScreen() {
             modifier = Modifier.weight(1f)
         ) {
             items(messages, key = { it.id }) { sms ->
-                Text(
-                    text = sms.sender,
-                    style = MaterialTheme.typography.titleMedium
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = sms.sender,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                        onClick = {
+                            allowedSenders = allowedSenders - sms.sender
+                        }
+                    ) {
+                        Text("Remove")
+                    }
+                }
 
                 Text(sms.body)
 
