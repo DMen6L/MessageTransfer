@@ -2,6 +2,7 @@ package com.example.android.ui.screens
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -24,16 +25,21 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.example.android.data.ApiClient
 import com.example.android.data.SmsRepository
 import com.example.android.models.SmsMessage
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okio.IOException
+import retrofit2.HttpException
 
 @Composable
 fun SmsScreen() {
@@ -73,14 +79,31 @@ fun SmsScreen() {
             ContextCompat.checkSelfPermission(
                 context,
                 Manifest.permission.READ_SMS
-            ) == PackageManager.PERMISSION_GRANTED
+            ) == PackageManager.PERMISSION_GRANTED &&
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.ACCESS_LOCAL_NETWORK,
+                ) == PackageManager.PERMISSION_GRANTED
         )
     }
 
+    fun isGranted(permission: String): Boolean =
+        ContextCompat.checkSelfPermission(context, permission) ==
+                PackageManager.PERMISSION_GRANTED
+
+    fun localNetworkGranted(): Boolean =
+        Build.VERSION.SDK_INT < 37 ||
+                isGranted(Manifest.permission.ACCESS_LOCAL_NETWORK)
+
+    var hasLocalNetworkPermission by remember {
+        mutableStateOf(localNetworkGranted())
+    }
+
     val permissionsLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        hasPermissions = granted
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        hasPermissions = isGranted(Manifest.permission.READ_SMS)
+        hasLocalNetworkPermission = localNetworkGranted()
     }
 
     LaunchedEffect(
@@ -107,6 +130,9 @@ fun SmsScreen() {
         }
     }
 
+    var connectionStatus by remember { mutableStateOf("Not checked") }
+    val scope = rememberCoroutineScope()
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -123,15 +149,47 @@ fun SmsScreen() {
             style = MaterialTheme.typography.headlineMedium
         )
 
+        Button(
+            onClick = {
+                scope.launch {
+                    connectionStatus = "Connecting..."
+
+                    try {
+                        val response = ApiClient.api.health()
+                        connectionStatus = "Server: ${response.status}"
+                    } catch (e: IOException) {
+                        connectionStatus = "Network error: ${e.message}"
+                    } catch (e: HttpException) {
+                        connectionStatus = "HTTP error: ${e.code()}"
+                    }
+                }
+            }
+        ) { Text("Test API connection") }
+
+        Text(connectionStatus)
+
         if(!hasPermissions) {
             Button(
                 onClick = {
-                    permissionsLauncher.launch(
-                        Manifest.permission.READ_SMS
-                    )
+                    val required = buildList {
+                        add(Manifest.permission.READ_SMS)
+
+                        if(Build.VERSION.SDK_INT >= 37) {
+                            add(Manifest.permission.ACCESS_LOCAL_NETWORK)
+                        }
+                    }
+
+                    val missing = required.filter { !isGranted(it) }
+
+                    if(missing.isNotEmpty()) {
+                        permissionsLauncher.launch(missing.toTypedArray())
+                    } else {
+                        hasPermissions = true
+                        hasLocalNetworkPermission = true
+                    }
                 }
             ) {
-                Text("Grant SMS permission")
+                Text("Grant permissions")
             }
 
             return@Column
