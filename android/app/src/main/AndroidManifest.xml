@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
+    <!-- The inbox query needs READ_SMS. The local development server also uses local network access on API 37+. -->
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- Android grants INTERNET at installation so Retrofit can open network connections. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application

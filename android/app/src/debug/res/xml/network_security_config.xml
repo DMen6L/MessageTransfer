@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
+    <!-- Allow plain HTTP to the emulator's host address for local API testing. -->
     <domain-config cleartextTrafficPermitted="true">
         <domain>10.0.2.2</domain>
     </domain-config>

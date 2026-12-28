@@ -50,6 +50,8 @@ fun SmsScreen() {
         SmsRepository(context)
     }
 
+    // senders contains the inbox addresses available to pick. allowedSenders holds the user's
+    // selection. remember keeps these values across recompositions while this screen is open.
     var senders by remember {
         mutableStateOf<Set<String>>(emptySet())
     }
@@ -99,6 +101,8 @@ fun SmsScreen() {
         mutableStateOf(localNetworkGranted())
     }
 
+    // After the permission dialog closes, recheck each grant separately. READ_SMS controls
+    // whether the inbox can be queried, while local network access applies to the API call.
     val permissionsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) {
@@ -106,6 +110,8 @@ fun SmsScreen() {
         hasLocalNetworkPermission = localNetworkGranted()
     }
 
+    // Load on first display and rerun when a key changes. Refresh increments refreshCount
+    // so the user can pick up new SMS even when the sender selection stays the same.
     LaunchedEffect(
         hasPermissions,
         allowedSenders,
@@ -117,6 +123,8 @@ fun SmsScreen() {
 
         if(hasPermissions) {
             try {
+                // Inbox queries can block. Run them on an I/O thread, then assign the results
+                // to Compose state so the screen can display the updated list.
                 senders = withContext(Dispatchers.IO) {
                     repository.getSenders()
                 }
@@ -151,6 +159,8 @@ fun SmsScreen() {
 
         Button(
             onClick = {
+                // The button starts a coroutine tied to this screen. The health request
+                // only reads the server status and takes no SMS data.
                 scope.launch {
                     connectionStatus = "Connecting..."
 
@@ -206,6 +216,7 @@ fun SmsScreen() {
             Button(
                 onClick = {
                     if(senderInput.isNotBlank()) {
+                        // Match the address as stored in the inbox, including any country code.
                         if(senderInput.trim() in senders) {
                             allowedSenders = allowedSenders + senderInput.trim()
                             senderInput = ""
@@ -242,6 +253,8 @@ fun SmsScreen() {
                     )
                     TextButton(
                         onClick = {
+                            // Removing a sender filters all their rows out of this view.
+                            // The original messages stay in the phone's inbox.
                             allowedSenders = allowedSenders - sms.sender
                         }
                     ) {

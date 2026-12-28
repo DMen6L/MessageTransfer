@@ -4,8 +4,10 @@ import android.content.Context
 import android.provider.Telephony
 import com.example.android.models.SmsMessage
 
+/** Reads the device's SMS inbox through Android's content provider. Calls require READ_SMS. */
 class SmsRepository(private val context: Context) {
 
+    /** Reads only the address column. The set collapses repeated addresses into one choice. */
     fun getSenders(): Set<String> {
         val senders = mutableSetOf<String>()
 
@@ -33,6 +35,8 @@ class SmsRepository(private val context: Context) {
 
         return senders
     }
+
+    /** Returns inbox messages for the selected addresses, newest first. */
     fun getMessages(
         allowedSenders: Set<String>
     ): List<SmsMessage> {
@@ -52,6 +56,7 @@ class SmsRepository(private val context: Context) {
             Telephony.Sms.DATE
         )
 
+        // Each ? matches one address supplied separately in the query's selection arguments.
         val placeholders = allowedSenders.joinToString(",") { "?" }
 
         val selection = "${Telephony.Sms.ADDRESS} IN ($placeholders)"
@@ -64,6 +69,8 @@ class SmsRepository(private val context: Context) {
             "${Telephony.Sms.DATE} DESC"
         )?.use { cursor ->
 
+            // Resolve column positions once, then use them to read each row as an SmsMessage.
+            // The surrounding use block closes the cursor when the read finishes.
             val idIndex = cursor.getColumnIndexOrThrow(
                 Telephony.Sms._ID
             )
@@ -96,6 +103,7 @@ class SmsRepository(private val context: Context) {
         return messages
     }
 
+    /** Looks up one sender by its exact inbox address, newest first. */
     fun getMessages(
         sender: String
     ): List<SmsMessage> {
